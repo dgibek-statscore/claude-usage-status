@@ -3,7 +3,7 @@
 # (Claude Code, Code tab) or by the CLI status line script, whichever is newer.
 # Drag with the left mouse button, right-click for the menu.
 
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
 # One window at a time
 $createdNew = $false
@@ -126,10 +126,29 @@ $win.Add_ContentRendered({
     # Keep the whole window on screen
     $win.Left = [math]::Max($wa.Left, [math]::Min($left, $wa.Right - $win.ActualWidth))
     $win.Top = [math]::Max($wa.Top, [math]::Min($top, $wa.Bottom - $win.ActualHeight))
+    Set-OnScreen
     $script:placed = $true
 })
 
-$win.Add_MouseLeftButtonDown({ try { $win.DragMove() } catch {} })
+# Keep the window inside the work area of the screen it is on (never under
+# the taskbar or off a screen that was unplugged) and above other windows.
+function Set-OnScreen {
+    try {
+        $src = [System.Windows.PresentationSource]::FromVisual($win)
+        if (-not $src) { return }
+        $m = $src.CompositionTarget.TransformToDevice; $sx = $m.M11; $sy = $m.M22
+        $cx = [int](($win.Left + $win.ActualWidth / 2) * $sx); $cy = [int](($win.Top + $win.ActualHeight / 2) * $sy)
+        $wa = [System.Windows.Forms.Screen]::FromPoint((New-Object System.Drawing.Point($cx, $cy))).WorkingArea
+        $l = $wa.Left / $sx; $t = $wa.Top / $sy; $r = $wa.Right / $sx; $b = $wa.Bottom / $sy
+        $nl = [math]::Max($l, [math]::Min($win.Left, $r - $win.ActualWidth))
+        $nt = [math]::Max($t, [math]::Min($win.Top, $b - $win.ActualHeight))
+        if ($nl -ne $win.Left) { $win.Left = $nl }
+        if ($nt -ne $win.Top) { $win.Top = $nt }
+        $win.Topmost = $false; $win.Topmost = $true
+    } catch {}
+}
+
+$win.Add_MouseLeftButtonDown({ try { $win.DragMove() } catch {}; Set-OnScreen })
 $win.Add_LocationChanged({
     if (-not $script:placed) { return }
     try { @{ left = $win.Left; top = $win.Top } | ConvertTo-Json -Compress | Set-Content $posFile } catch {}
@@ -145,7 +164,7 @@ $win.ContextMenu = $menu
 
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(30)
-$timer.Add_Tick({ Update-View })
+$timer.Add_Tick({ Update-View; Set-OnScreen })
 $timer.Start()
 
 Update-View
