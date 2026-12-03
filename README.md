@@ -18,17 +18,17 @@ so the numbers update whenever you use the Code tab. Colors: green under 70%, ye
 At the prompt of a Claude Code terminal session:
 
 ```
-/plugin install usage-status --marketplace statscore/claude-usage-status
+/plugin install usage-status --marketplace dgibek-statscore/claude-usage-status
 ```
 
 From a shell:
 
 ```
-claude plugin install usage-status --marketplace statscore/claude-usage-status
+claude plugin install usage-status --marketplace dgibek-statscore/claude-usage-status
 ```
 
 In the Claude desktop app (Code tab), where `/plugin` does not run: click **+** next to the prompt box,
-then **Plugins**, **Add marketplace** with `statscore/claude-usage-status`, then **Add plugin**.
+then **Plugins**, **Add marketplace** with `dgibek-statscore/claude-usage-status`, then **Add plugin**.
 
 Answer `y` to add the marketplace and pick the user scope. The status line appears in every new
 Claude Code session; type `/usage-overlay` to open the window on Windows.
