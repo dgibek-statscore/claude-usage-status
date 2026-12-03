@@ -53,12 +53,45 @@ function toWin(r: SessionRateLimit | undefined): Win | undefined {
   return Number.isNaN(reset) ? { pct: r.percentUsed } : { pct: r.percentUsed, reset }
 }
 
+function lineText(now: number): string {
+  return `${part('Sesja 5h', saved.five_hour, now)}   |   ${part('Tydzień', saved.seven_day, now)}`
+}
+
 async function show($: EngineInterface): Promise<void> {
-  const now = await $.clock.now()
-  const text = `${part('Sesja 5h', saved.five_hour, now)}   |   ${part('Tydzień', saved.seven_day, now)}`
-  $.ui.status(text)
-  // The same line in the band above the prompt, drawn on every surface.
-  await update($, line, () => text)
+  try {
+    const text = lineText(await $.clock.now())
+    $.ui.status(text)
+    // The same line in the band above the prompt, drawn on every surface.
+    await update($, line, () => text)
+  } catch {
+    // keep the last line on screen
+  }
+}
+
+// The band's text, built again from the stored reading when the shared line
+// is empty (fresh reload, a missed timer), so the row never goes blank.
+async function bandText($: EngineInterface): Promise<string> {
+  try {
+    const text = await read($, line)
+    if (text !== '') return text
+  } catch {
+    // fall through to the stored reading
+  }
+  try {
+    if (!saved.five_hour && !saved.seven_day) {
+      const stored = (await $.store.get(STORE_KEY)) as Saved | undefined
+      if (stored) saved = stored
+    }
+  } catch {
+    // no stored reading
+  }
+  let now = 0
+  try {
+    now = await $.clock.now()
+  } catch {
+    // without a clock, show the countdown as it was stored
+  }
+  return lineText(now)
 }
 
 async function take($: EngineInterface, limits: SessionRateLimit[]): Promise<void> {
@@ -75,8 +108,12 @@ async function take($: EngineInterface, limits: SessionRateLimit[]): Promise<voi
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const stored = (await $.store.get(STORE_KEY)) as Saved | undefined
-    if (stored) saved = stored
+    try {
+      const stored = (await $.store.get(STORE_KEY)) as Saved | undefined
+      if (stored) saved = stored
+    } catch {
+      // store busy: the first reading fills it
+    }
     try {
       const usage = await $.session.usage()
       await take($, usage.rateLimits)
@@ -110,17 +147,21 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const text = await read($, line)
-    if (e.props.hasSurvey || text === '') {
+    if (e.props.hasSurvey) {
       return next(e)
     }
+    const text = await bandText($)
     const { Text } = $.ui.resolve(e)
-    return <Text dimColor wrap="truncate-end">{text}</Text>
+    return <Text wrap="truncate-end">{text}</Text>
   })
 
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) {
-      await take($, e.rateLimits)
+      try {
+        await take($, e.rateLimits)
+      } catch {
+        // keep the previous reading
+      }
       await show($)
     }
     return next(e)
