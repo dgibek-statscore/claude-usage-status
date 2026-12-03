@@ -1,0 +1,6 @@
+{
+  "name": "usage-status",
+  "version": "0.2.0",
+  "description": "Always shows your Claude 5-hour session limit and weekly limit: a status line in Claude Code plus /usage-overlay, a small always-on-top Windows window",
+  "author": { "name": "Dominika Gibek" }
+}

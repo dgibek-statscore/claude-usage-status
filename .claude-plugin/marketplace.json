@@ -1,0 +1,6 @@
+{
+  "name": "local-mods",
+  "description": "usage-status: always-visible Claude 5-hour and weekly limits",
+  "owner": { "name": "Dominika Gibek" },
+  "plugins": [{ "name": "usage-status", "source": "./" }]
+}
