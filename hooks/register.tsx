@@ -1,4 +1,7 @@
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
+
+const line = atom({ plugin: 'usage-status', key: 'line' } as const, '')
 
 // One window as kept between sessions: percent used and reset time (ms epoch).
 type Win = { pct: number; reset?: number }
@@ -52,9 +55,10 @@ function toWin(r: SessionRateLimit | undefined): Win | undefined {
 
 async function show($: EngineInterface): Promise<void> {
   const now = await $.clock.now()
-  $.ui.status(
-    `${part('Sesja 5h', saved.five_hour, now)}   |   ${part('Tydzień', saved.seven_day, now)}`,
-  )
+  const text = `${part('Sesja 5h', saved.five_hour, now)}   |   ${part('Tydzień', saved.seven_day, now)}`
+  $.ui.status(text)
+  // The same line in the band above the prompt, drawn on every surface.
+  await update($, line, () => text)
 }
 
 async function take($: EngineInterface, limits: SessionRateLimit[]): Promise<void> {
@@ -103,6 +107,15 @@ export const register: Register = on => {
     } catch {
       return { text: 'Okienko z limitami działa tylko na Windows.' }
     }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const text = await read($, line)
+    if (e.props.hasSurvey || text === '') {
+      return next(e)
+    }
+    const { Text } = $.ui.resolve(e)
+    return <Text dimColor wrap="truncate-end">{text}</Text>
   })
 
   on('session.measure', async ($, e, next) => {
